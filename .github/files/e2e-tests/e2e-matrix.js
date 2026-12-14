@@ -5,7 +5,7 @@ const projects = [
 	{
 		project: 'Backup',
 		path: 'projects/plugins/backup/tests/e2e',
-		testArgs: [ 'specs/gates.test.ts', '--repeat-each=10', '--retries=0' ],
+		testArgs: [ 'specs/gates.test.ts', '--repeat-each=30', '--retries=0' ],
 		targets: [ 'plugins/backup' ],
 		buildGroup: 'jetpack-backup',
 	},

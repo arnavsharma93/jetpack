@@ -55,7 +55,7 @@ test.describe( 'Jetpack Backup modernized dashboard gates', () => {
 		browser,
 		baseURL,
 		testUtils,
-	} ) => {
+	}, testInfo ) => {
 		await setCapabilities( testUtils, 'backup' );
 		await testUtils.connect();
 
@@ -69,14 +69,29 @@ test.describe( 'Jetpack Backup modernized dashboard gates', () => {
 			`--user_pass=${ password }`,
 		] );
 
-		const context = await browser.newContext( { baseURL } );
+		// Fixture video and trace settings do not apply to a context the test creates itself.
+		const context = await browser.newContext( {
+			baseURL,
+			recordVideo: { dir: testInfo.outputPath( 'secondary-admin-video' ) },
+		} );
+		await context.tracing.start( { screenshots: true, snapshots: true, sources: true } );
+		const pageErrors: string[] = [];
+		let page: Page | undefined;
 
 		try {
-			await context.request.post( 'wp-login.php', {
+			const login = await context.request.post( 'wp-login.php', {
 				form: { log: SECONDARY_ADMIN, pwd: password },
 			} );
-			const page = await context.newPage();
-			await page.goto( 'wp-admin/admin.php?page=jetpack-backup' );
+			console.log( `[gates:55] login status=${ login.status() } url=${ login.url() }` );
+			page = await context.newPage();
+			page.on( 'pageerror', error => pageErrors.push( String( error ) ) );
+			page.on( 'response', response => {
+				if ( response.status() >= 400 ) {
+					console.log( `[gates:55] HTTP ${ response.status() } ${ response.url() }` );
+				}
+			} );
+			const response = await page.goto( 'wp-admin/admin.php?page=jetpack-backup' );
+			console.log( `[gates:55] goto status=${ response?.status() } url=${ page.url() }` );
 
 			await expect( page.locator( '.jpb-dashboard-layout' ) ).toBeVisible();
 			await expect(
@@ -85,7 +100,46 @@ test.describe( 'Jetpack Backup modernized dashboard gates', () => {
 
 			// The gate decides on the connection state alone, before any request is made.
 			expect( await getInterceptCount( page, testUtils ) ).toBe( 0 );
+		} catch ( error ) {
+			const diagnostics = await page
+				?.evaluate( () => {
+					const state = (
+						window as unknown as {
+							JP_CONNECTION_INITIAL_STATE?: {
+								connectionStatus?: Record< string, unknown >;
+							};
+						}
+					 ).JP_CONNECTION_INITIAL_STATE?.connectionStatus;
+					const pick = ( key: string ) => ( state ? state[ key ] : 'no-initial-state' );
+					return {
+						isRegistered: pick( 'isRegistered' ),
+						isUserConnected: pick( 'isUserConnected' ),
+						hasConnectedOwner: pick( 'hasConnectedOwner' ),
+						isInSafeMode: pick( 'isInSafeMode' ),
+						registrationFailure: state?.registrationFailure ? 'present' : 'none',
+						headings: Array.from( document.querySelectorAll( 'h1, h2, h3' ) ).map( h =>
+							h.textContent?.trim()
+						),
+						dashboardText: document
+							.querySelector( '.jpb-dashboard-layout' )
+							?.textContent?.replace( /\s+/g, ' ' )
+							.slice( 0, 500 ),
+					};
+				} )
+				.catch( evaluateError => ( { evaluateError: String( evaluateError ) } ) );
+			const siteState = await testUtils
+				.executeWpCommand( [
+					'eval',
+					`$m = new Automattic\\Jetpack\\Connection\\Manager(); $u = get_user_by( 'login', '${ SECONDARY_ADMIN }' ); echo wp_json_encode( array( 'registered' => $m->is_connected(), 'ownerConnected' => $m->has_connected_owner(), 'ownerId' => (int) $m->get_connection_owner_id(), 'secondaryId' => $u ? $u->ID : 0, 'secondaryConnected' => $u ? $m->is_user_connected( $u->ID ) : null, 'secondaryCaps' => $u ? $u->has_cap( 'manage_options' ) : null ) );`,
+				] )
+				.catch( statusError => `site state failed: ${ String( statusError ).slice( 0, 200 ) }` );
+			console.log( `[gates:55] FAILED repeat=${ testInfo.repeatEachIndex } url=${ page?.url() }` );
+			console.log( `[gates:55] initial state: ${ JSON.stringify( diagnostics ) }` );
+			console.log( `[gates:55] page errors: ${ JSON.stringify( pageErrors ) }` );
+			console.log( `[gates:55] site state: ${ siteState }` );
+			throw error;
 		} finally {
+			await context.tracing.stop( { path: testInfo.outputPath( 'secondary-admin-trace.zip' ) } );
 			await context.close();
 			await testUtils.executeWpCommand( [ 'user', 'delete', SECONDARY_ADMIN, '--yes' ] );
 		}

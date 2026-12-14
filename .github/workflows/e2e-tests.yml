@@ -159,7 +159,7 @@ jobs:
     if: >
       always() && ! cancelled() && ! failure() &&
       needs.create-test-matrix.result == 'success' && needs.create-test-matrix.outputs.matrix != '[]'
-    timeout-minutes: 150
+    timeout-minutes: 300
     env:
       WP_DEBUG_PATH: '${{ github.workspace }}/tools/docker/wordpress/wp-content/debug.log'
       # Used in tests for enhanced reporting of global projects. The WordPress version is part of the
@@ -318,6 +318,16 @@ jobs:
         with:
           name: encrypted-output-${{ matrix.project }}-wp-${{ matrix.wpVersion }}
           path: ${{ runner.temp }}/encrypted
+
+      # Videos show only the temporary test site's wp-admin, so they go up unencrypted.
+      - name: Upload test videos
+        if: ${{ always() }}
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: videos-${{ matrix.project }}-wp-${{ matrix.wpVersion }}
+          path: ${{ matrix.path }}/output/results/**/*.webm
+          retention-days: 14
 
   test-report:
     name: "Test report"
