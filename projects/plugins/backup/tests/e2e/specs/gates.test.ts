@@ -69,12 +69,10 @@ test.describe( 'Jetpack Backup modernized dashboard gates', () => {
 			`--user_pass=${ password }`,
 		] );
 
-		// Fixture video and trace settings do not apply to a context the test creates itself.
 		const context = await browser.newContext( {
 			baseURL,
 			recordVideo: { dir: testInfo.outputPath( 'secondary-admin-video' ) },
 		} );
-		await context.tracing.start( { screenshots: true, snapshots: true, sources: true } );
 		const pageErrors: string[] = [];
 		let page: Page | undefined;
 
@@ -139,7 +137,6 @@ test.describe( 'Jetpack Backup modernized dashboard gates', () => {
 			console.log( `[gates:55] site state: ${ siteState }` );
 			throw error;
 		} finally {
-			await context.tracing.stop( { path: testInfo.outputPath( 'secondary-admin-trace.zip' ) } );
 			await context.close();
 			await testUtils.executeWpCommand( [ 'user', 'delete', SECONDARY_ADMIN, '--yes' ] );
 		}
