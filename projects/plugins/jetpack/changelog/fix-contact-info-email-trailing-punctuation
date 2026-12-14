@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Contact Info: Leave punctuation typed after an email address out of its mailto: link.
