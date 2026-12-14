@@ -168,7 +168,7 @@ final class Dashboard_Section {
 	 * @since $$next-version$$
 	 * @var array|callable|null
 	 */
-	private $upsell = null;
+	private $policy_message = null;
 
 	/**
 	 * Availability flag or callback; null when the registration declared none.
@@ -299,8 +299,8 @@ final class Dashboard_Section {
 	 *
 	 * @return array|null The copy by dimension, or null when there is none.
 	 */
-	public function get_upsell() {
-		return Report_Data_Policy::resolve_upsell( $this->upsell, $this );
+	public function get_policy_message() {
+		return Report_Data_Policy::resolve_message( $this->policy_message, $this );
 	}
 
 	/**
@@ -414,8 +414,8 @@ final class Dashboard_Section {
 			$this->data_policy = $args['data_policy'];
 		}
 
-		if ( array_key_exists( 'upsell', $args ) ) {
-			$this->upsell = $args['upsell'];
+		if ( array_key_exists( 'policy_message', $args ) ) {
+			$this->policy_message = $args['policy_message'];
 		}
 
 		if ( array_key_exists( 'is_available', $args ) ) {
