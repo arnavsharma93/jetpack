@@ -128,6 +128,9 @@ class Copy_Post_Test extends WP_UnitTestCase {
 				'post_content' => '<p>Closed on the 25th.</p>',
 			)
 		);
+		update_post_meta( $source_post_id, 'jetpack_seo_html_title', 'Holiday hours at the shop' );
+		update_post_meta( $source_post_id, 'advanced_seo_description', wp_slash( 'Open 9\\5, closed on the 25th.' ) );
+		update_post_meta( $source_post_id, 'jetpack_seo_noindex', true );
 		$target_post_id = self::factory()->post->create( array( 'post_status' => 'auto-draft' ) );
 
 		$_GET['jetpack-copy'] = (string) $source_post_id;
@@ -140,6 +143,25 @@ class Copy_Post_Test extends WP_UnitTestCase {
 		$target_post = get_post( $target_post_id );
 		$this->assertSame( 'Holiday hours', $target_post->post_title );
 		$this->assertSame( '<p>Closed on the 25th.</p>', $target_post->post_content );
+		$this->assertSame( 'Holiday hours at the shop', get_post_meta( $target_post_id, 'jetpack_seo_html_title', true ) );
+		$this->assertSame( 'Open 9\\5, closed on the 25th.', get_post_meta( $target_post_id, 'advanced_seo_description', true ) );
+		$this->assertSame( '1', get_post_meta( $target_post_id, 'jetpack_seo_noindex', true ) );
+	}
+
+	/**
+	 * Test that the registered noindex default does not create metadata on a copy.
+	 */
+	public function test_copy_to_draft_skips_missing_seo_settings() {
+		require_once JETPACK__PLUGIN_DIR . 'modules/seo-tools/class-jetpack-seo-posts.php';
+		Jetpack_SEO_Posts::register_post_meta();
+
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
+		$source_post = self::factory()->post->create_and_get();
+		$draft_id    = ( new Jetpack_Copy_Post() )->copy_to_draft( $source_post );
+
+		$this->assertFalse( metadata_exists( 'post', $draft_id, 'jetpack_seo_html_title' ) );
+		$this->assertFalse( metadata_exists( 'post', $draft_id, 'advanced_seo_description' ) );
+		$this->assertFalse( metadata_exists( 'post', $draft_id, 'jetpack_seo_noindex' ) );
 	}
 
 	/**

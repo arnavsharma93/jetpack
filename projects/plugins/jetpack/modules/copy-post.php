@@ -193,7 +193,7 @@ class Jetpack_Copy_Post {
 	}
 
 	/**
-	 * Copy a post's content, terms, featured image, post format, and Likes and sharing settings onto another post.
+	 * Copy a post's content, terms, featured image, post format, Likes and sharing settings, and SEO settings onto another post.
 	 *
 	 * @param WP_Post $source_post    Post to copy.
 	 * @param int     $target_post_id Post to copy onto.
@@ -205,6 +205,7 @@ class Jetpack_Copy_Post {
 			'update_featured_image'  => $this->update_featured_image( $source_post, $target_post_id ),
 			'update_post_format'     => $this->update_post_format( $source_post, $target_post_id ),
 			'update_likes_sharing'   => $this->update_likes_sharing( $source_post, $target_post_id ),
+			'update_seo'             => $this->update_seo( $source_post, $target_post_id ),
 			'update_post_type_terms' => $this->update_post_type_terms( $source_post, $target_post_id ),
 		);
 	}
@@ -344,6 +345,32 @@ class Jetpack_Copy_Post {
 			'likes'   => $likes_result,
 			'sharing' => $sharing_result,
 		);
+	}
+
+	/**
+	 * Copy the source post's stored SEO title, description and noindex setting.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @param WP_Post $source_post    Post object to be copied.
+	 * @param int     $target_post_id Target post ID.
+	 * @return array Results of each update, keyed by meta key. Null for a setting the source post doesn't have.
+	 */
+	protected function update_seo( $source_post, $target_post_id ) {
+		// The meta keys of Jetpack_SEO_Posts, which isn't loaded when the SEO Tools module is off.
+		$meta_keys = array( 'jetpack_seo_html_title', 'advanced_seo_description', 'jetpack_seo_noindex' );
+
+		$results = array();
+		foreach ( $meta_keys as $meta_key ) {
+			if ( metadata_exists( 'post', $source_post->ID, $meta_key ) ) {
+				$value                = get_post_meta( $source_post->ID, $meta_key, true );
+				$results[ $meta_key ] = update_post_meta( $target_post_id, $meta_key, wp_slash( $value ) );
+			} else {
+				$results[ $meta_key ] = null;
+			}
+		}
+
+		return $results;
 	}
 
 	/**

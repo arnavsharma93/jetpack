@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Copy Post: Keep the SEO title, SEO description and "Hide page from search engines" setting when duplicating a post.
